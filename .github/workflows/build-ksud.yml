@@ -32,6 +32,68 @@ jobs:
           path: kernel-source
           # ref: main  # optional: specific branch/tag
 
+      - name: Debug checkout result
+        run: |
+          set -x
+          echo "=== Checking /home/runner/work ==="
+          ls -la /home/runner/work/
+          echo "=== Checking kernel-source ==="
+          if [ -d "/home/runner/work/kernel-source" ]; then
+            ls -la /home/runner/work/kernel-source/
+            echo "kernel-source exists"
+          else
+            echo "ERROR: kernel-source directory NOT found!"
+            echo "Checking if repo was checked out elsewhere..."
+            find /home/runner/work -maxdepth 2 -type d -name "*kernel*" 2>/dev/null
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
+
+      - name: Install Android NDK r29
+        run: |
+          cd /home/runner/work
+          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          unzip -q android-ndk-r29-linux.zip
+          echo "ANDROID_NDK_HOME=/home/runner/work/android-ndk-r29" >> $GITHUB_ENV
+          echo "/home/runner/work/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
+
+      - name: Install Rust & Cargo
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Checkout KernelSU-Next-Samsung
+        uses: actions/checkout@v4
+        with:
+          repository: pascua28/KernelSU-Next-Samsung
+          path: KernelSU-Next-Samsung
+
+      - name: Checkout OSS Kernel (unthenamed/a55x-kernel-oss)
+        uses: actions/checkout@v4
+        with:
+          repository: unthenamed/a55x-kernel-oss
+          path: kernel-source
+
       - name: Verify kernel source structure
         run: |
           set -x
