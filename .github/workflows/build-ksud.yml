@@ -30,6 +30,18 @@ jobs:
         with:
           repository: unthenamed/a55x-kernel-oss
           path: kernel-source
+          # ref: main  # optional: specific branch/tag
+
+      - name: Verify kernel source exists
+        run: |
+          set -x
+          ls -la /home/runner/work/
+          if [ ! -d "/home/runner/work/kernel-source" ]; then
+            echo "ERROR: kernel-source directory not found!"
+            echo "Checking if checkout failed..."
+            echo "Checking if repo exists..."
+            exit 1
+          fi
 
       - name: Install dependencies
         run: |
@@ -80,30 +92,26 @@ jobs:
       - name: Verify kernel source structure
         run: |
           set -x
-          cd /home/runner/work/kernel-source
+          ls -la /home/runner/work/kernel-source/
           pwd
-          ls -la
           
           # Find kernel root
           if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            KERNEL_ROOT="."
+            echo "KERNEL_ROOT=." >> $GITHUB_ENV
             echo "Kernel at root"
           elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
-            KERNEL_ROOT="kernel"
+            echo "KERNEL_ROOT=kernel" >> $GITHUB_ENV
             echo "Kernel at kernel/"
           else
             echo "ERROR: Cannot find kernel source"
             find . -name "Makefile" -type f | head -10
             exit 1
           fi
-          echo "KERNEL_ROOT=$KERNEL_ROOT" >> $GITHUB_ENV
 
       - name: Prepare OSS Kernel source
         run: |
           set -x
           cd /home/runner/work/kernel-source
-          
-          # Use KERNEL_ROOT from env
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
@@ -122,7 +130,6 @@ jobs:
         run: |
           set -x
           cd /home/runner/work/kernel-source
-          
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
