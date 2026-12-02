@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       kernel_source:
-        description: 'Kernel source URL (optional, uses Android common kernel by default)'
+        description: 'Kernel source URL (optional)'
         required: false
         type: string
 
@@ -61,35 +61,44 @@ jobs:
       - name: Prepare OSS Kernel source
         run: |
           cd /home/runner/work/kernel-source
-          # OSS kernel already has .config in root (kernel/ folder)
-          # Copy KernelSU source to kernel/drivers/kernelsu
+          # Kernel source is at root (kernel/ folder was moved to root)
+          
+          # Copy KernelSU source to drivers/kernelsu
           cp -r /home/runner/work/KernelSU-Next-Samsung/kernel /home/runner/work/kernel-source/drivers/kernelsu
           
-          # Add KernelSU to drivers Makefile
-          grep -q "kernelsu" /home/runner/work/kernel-source/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> /home/runner/work/kernel-source/Makefile
+          # Add KernelSU to root Makefile
+          grep -q "kernelsu" Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> Makefile
           
-          # Add KernelSU to drivers Kconfig
-          grep -q "drivers/kernelsu/Kconfig" /home/runner/work/kernel-source/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' /home/runner/work/kernel-source/Kconfig
+          # Add KernelSU to root Kconfig
+          grep -q "drivers/kernelsu/Kconfig" Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' Kconfig
 
       - name: Configure kernel with KernelSU options
         run: |
           cd /home/runner/work/kernel-source
-          # OSS kernel already has .config in root
-          cat >> .config << 'EOC'
-CONFIG_KSU=m
-CONFIG_KSU_DEBUG=y
-CONFIG_KSU_SAMSUNG_KDP=y
-CONFIG_KSU_SAMSUNG_RKP=y
-CONFIG_KSU_SAMSUNG_DEFEX=y
-CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y
-CONFIG_KPROBES=y
-CONFIG_KRETPROBES=y
-CONFIG_HAVE_KPROBES=y
-CONFIG_HAVE_KRETPROBES=y
-CONFIG_MODULES=y
-CONFIG_MODULE_UNLOAD=y
-CONFIG_EXT4_FS=y
-EOC
+          
+          # Auto-detect defconfig
+          DEFCONFIG=$(ls arch/arm64/configs/ | grep -i a55 | head -1)
+          echo "Using defconfig: $DEFCONFIG"
+          
+          # Generate base config from device defconfig
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
+          
+          # Add KernelSU options
+          echo "CONFIG_KSU=m" >> out/.config
+          echo "CONFIG_KSU_DEBUG=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
+          echo "CONFIG_KPROBES=y" >> out/.config
+          echo "CONFIG_KRETPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KRETPROBES=y" >> out/.config
+          echo "CONFIG_MODULES=y" >> out/.config
+          echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
+          echo "CONFIG_EXT4_FS=y" >> out/.config
+          
+          # Finalize config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build KernelSU module
