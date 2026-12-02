@@ -30,12 +30,19 @@ jobs:
         with:
           repository: unthenamed/a55x-kernel-oss
           path: kernel-source
-          # ref: main  # optional: specific branch/tag
 
-      - name: Setup Android NDK
-        uses: android-actions/setup-android@v3
-        with:
-          ndk-version: r29
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
+
+      - name: Install Android NDK r29
+        run: |
+          cd /home/runner/work
+          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          unzip -q android-ndk-r29-linux.zip
+          echo "ANDROID_NDK_HOME=/home/runner/work/android-ndk-r29" >> $GITHUB_ENV
+          echo "/home/runner/work/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
 
       - name: Install dependencies
         run: |
@@ -57,6 +64,18 @@ jobs:
             ~/.cargo/git/db
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Checkout KernelSU-Next-Samsung
+        uses: actions/checkout@v4
+        with:
+          repository: pascua28/KernelSU-Next-Samsung
+          path: KernelSU-Next-Samsung
+
+      - name: Checkout OSS Kernel (unthenamed/a55x-kernel-oss)
+        uses: actions/checkout@v4
+        with:
+          repository: unthenamed/a55x-kernel-oss
+          path: kernel-source
 
       - name: Prepare OSS Kernel source
         run: |
