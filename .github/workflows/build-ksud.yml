@@ -77,38 +77,44 @@ jobs:
           repository: unthenamed/a55x-kernel-oss
           path: kernel-source
 
-      - name: Prepare OSS Kernel source
+      - name: Verify kernel source structure
         run: |
           set -x
           cd /home/runner/work/kernel-source
           pwd
           ls -la
           
-          # Kernel source is at root (check structure)
-          ls -la Makefile Kconfig 2>/dev/null || echo "Makefile/Kconfig not at root"
-          ls -la kernel/ 2>/dev/null || echo "No kernel/ subfolder"
-          
-          # Determine where kernel source actually is
+          # Find kernel root
           if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
             KERNEL_ROOT="."
+            echo "Kernel at root"
           elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
             KERNEL_ROOT="kernel"
+            echo "Kernel at kernel/"
           else
             echo "ERROR: Cannot find kernel source"
-            find . -name "Makefile" -type f | head -5
+            find . -name "Makefile" -type f | head -10
             exit 1
           fi
+          echo "KERNEL_ROOT=$KERNEL_ROOT" >> $GITHUB_ENV
+
+      - name: Prepare OSS Kernel source
+        run: |
+          set -x
+          cd /home/runner/work/kernel-source
           
-          echo "Kernel root: $KERNEL_ROOT"
+          # Use KERNEL_ROOT from env
+          KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
+          cd ${KERNEL_ROOT}
           
           # Copy KernelSU source to drivers/kernelsu
           cp -r /home/runner/work/KernelSU-Next-Samsung/kernel /home/runner/work/kernel-source/${KERNEL_ROOT}/drivers/kernelsu
           
           # Add KernelSU to root Makefile
-          grep -q "kernelsu" ${KERNEL_ROOT}/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> ${KERNEL_ROOT}/Makefile
+          grep -q "kernelsu" Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> Makefile
           
           # Add KernelSU to root Kconfig
-          grep -q "drivers/kernelsu/Kconfig" ${KERNEL_ROOT}/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' ${KERNEL_ROOT}/Kconfig
+          grep -q "drivers/kernelsu/Kconfig" Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' Kconfig
           
           echo "Prepared kernel source at: $KERNEL_ROOT"
 
@@ -117,16 +123,7 @@ jobs:
           set -x
           cd /home/runner/work/kernel-source
           
-          # Determine kernel root
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            KERNEL_ROOT="."
-          elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
-            KERNEL_ROOT="kernel"
-          else
-            echo "ERROR: Cannot find kernel source"
-            exit 1
-          fi
-          
+          KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
           # Auto-detect defconfig
@@ -157,7 +154,8 @@ jobs:
       - name: Build KernelSU module
         run: |
           cd /home/runner/work/KernelSU-Next-Samsung/kernel
-          # Determine kernel root for KDIR
+          
+          # Determine KDIR based on kernel root
           if [ -f "/home/runner/work/kernel-source/Makefile" ] && [ -f "/home/runner/work/kernel-source/Kconfig" ]; then
             KDIR="/home/runner/work/kernel-source/out"
           elif [ -f "/home/runner/work/kernel-source/kernel/Makefile" ] && [ -f "/home/runner/work/kernel-source/kernel/Kconfig" ]; then
@@ -167,6 +165,7 @@ jobs:
             exit 1
           fi
           echo "KDIR: $KDIR"
+          
           make KDIR=$KDIR ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" -j$(nproc)
 
       - name: Verify module
