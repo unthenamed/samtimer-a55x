@@ -79,51 +79,95 @@ jobs:
 
       - name: Prepare OSS Kernel source
         run: |
+          set -x
           cd /home/runner/work/kernel-source
-          # Kernel source is at root (kernel/ folder was moved to root)
+          pwd
+          ls -la
+          
+          # Kernel source is at root (check structure)
+          ls -la Makefile Kconfig 2>/dev/null || echo "Makefile/Kconfig not at root"
+          ls -la kernel/ 2>/dev/null || echo "No kernel/ subfolder"
+          
+          # Determine where kernel source actually is
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            KERNEL_ROOT="."
+          elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
+            KERNEL_ROOT="kernel"
+          else
+            echo "ERROR: Cannot find kernel source"
+            find . -name "Makefile" -type f | head -5
+            exit 1
+          fi
+          
+          echo "Kernel root: $KERNEL_ROOT"
           
           # Copy KernelSU source to drivers/kernelsu
-          cp -r /home/runner/work/KernelSU-Next-Samsung/kernel /home/runner/work/kernel-source/drivers/kernelsu
+          cp -r /home/runner/work/KernelSU-Next-Samsung/kernel /home/runner/work/kernel-source/${KERNEL_ROOT}/drivers/kernelsu
           
           # Add KernelSU to root Makefile
-          grep -q "kernelsu" Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> Makefile
+          grep -q "kernelsu" ${KERNEL_ROOT}/Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> ${KERNEL_ROOT}/Makefile
           
           # Add KernelSU to root Kconfig
-          grep -q "drivers/kernelsu/Kconfig" Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' Kconfig
+          grep -q "drivers/kernelsu/Kconfig" ${KERNEL_ROOT}/Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' ${KERNEL_ROOT}/Kconfig
+          
+          echo "Prepared kernel source at: $KERNEL_ROOT"
 
       - name: Configure kernel with KernelSU options
         run: |
+          set -x
           cd /home/runner/work/kernel-source
+          
+          # Determine kernel root
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            KERNEL_ROOT="."
+          elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
+            KERNEL_ROOT="kernel"
+          else
+            echo "ERROR: Cannot find kernel source"
+            exit 1
+          fi
+          
+          cd ${KERNEL_ROOT}
           
           # Auto-detect defconfig
           DEFCONFIG=$(ls arch/arm64/configs/ | grep -i a55 | head -1)
           echo "Using defconfig: $DEFCONFIG"
           
           # Generate base config from device defconfig
-          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
+          make O=../out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
           
           # Add KernelSU options
-          echo "CONFIG_KSU=m" >> out/.config
-          echo "CONFIG_KSU_DEBUG=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
-          echo "CONFIG_KPROBES=y" >> out/.config
-          echo "CONFIG_KRETPROBES=y" >> out/.config
-          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
-          echo "CONFIG_HAVE_KRETPROBES=y" >> out/.config
-          echo "CONFIG_MODULES=y" >> out/.config
-          echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
-          echo "CONFIG_EXT4_FS=y" >> out/.config
+          echo "CONFIG_KSU=m" >> ../out/.config
+          echo "CONFIG_KSU_DEBUG=y" >> ../out/.config
+          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> ../out/.config
+          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> ../out/.config
+          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> ../out/.config
+          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> ../out/.config
+          echo "CONFIG_KPROBES=y" >> ../out/.config
+          echo "CONFIG_KRETPROBES=y" >> ../out/.config
+          echo "CONFIG_HAVE_KPROBES=y" >> ../out/.config
+          echo "CONFIG_HAVE_KRETPROBES=y" >> ../out/.config
+          echo "CONFIG_MODULES=y" >> ../out/.config
+          echo "CONFIG_MODULE_UNLOAD=y" >> ../out/.config
+          echo "CONFIG_EXT4_FS=y" >> ../out/.config
           
           # Finalize config
-          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          make O=../out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build KernelSU module
         run: |
           cd /home/runner/work/KernelSU-Next-Samsung/kernel
-          make KDIR=/home/runner/work/kernel-source/out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" -j$(nproc)
+          # Determine kernel root for KDIR
+          if [ -f "/home/runner/work/kernel-source/Makefile" ] && [ -f "/home/runner/work/kernel-source/Kconfig" ]; then
+            KDIR="/home/runner/work/kernel-source/out"
+          elif [ -f "/home/runner/work/kernel-source/kernel/Makefile" ] && [ -f "/home/runner/work/kernel-source/kernel/Kconfig" ]; then
+            KDIR="/home/runner/work/kernel-source/kernel/out"
+          else
+            echo "ERROR: Cannot find kernel build output"
+            exit 1
+          fi
+          echo "KDIR: $KDIR"
+          make KDIR=$KDIR ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" -j$(nproc)
 
       - name: Verify module
         run: |
