@@ -32,14 +32,19 @@ jobs:
           path: kernel-source
           # ref: main  # optional: specific branch/tag
 
-      - name: Verify kernel source exists
+      - name: Verify kernel source structure
         run: |
           set -x
-          ls -la /home/runner/work/
-          if [ ! -d "/home/runner/work/kernel-source" ]; then
-            echo "ERROR: kernel-source directory not found!"
-            echo "Checking if checkout failed..."
-            echo "Checking if repo exists..."
+          ls -la /home/runner/work/kernel-source/
+          pwd
+          
+          # Kernel is at root of repo (user confirmed)
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            echo "KERNEL_ROOT=." >> $GITHUB_ENV
+            echo "Kernel at root of repo"
+          else
+            echo "ERROR: Cannot find kernel source at root"
+            find . -name "Makefile" -type f | head -10
             exit 1
           fi
 
@@ -95,15 +100,12 @@ jobs:
           ls -la /home/runner/work/kernel-source/
           pwd
           
-          # Find kernel root
+          # Kernel is at root of repo (user confirmed)
           if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
             echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root"
-          elif [ -f "kernel/Makefile" ] && [ -f "kernel/Kconfig" ]; then
-            echo "KERNEL_ROOT=kernel" >> $GITHUB_ENV
-            echo "Kernel at kernel/"
+            echo "Kernel at root of repo"
           else
-            echo "ERROR: Cannot find kernel source"
+            echo "ERROR: Cannot find kernel source at root"
             find . -name "Makefile" -type f | head -10
             exit 1
           fi
@@ -162,15 +164,8 @@ jobs:
         run: |
           cd /home/runner/work/KernelSU-Next-Samsung/kernel
           
-          # Determine KDIR based on kernel root
-          if [ -f "/home/runner/work/kernel-source/Makefile" ] && [ -f "/home/runner/work/kernel-source/Kconfig" ]; then
-            KDIR="/home/runner/work/kernel-source/out"
-          elif [ -f "/home/runner/work/kernel-source/kernel/Makefile" ] && [ -f "/home/runner/work/kernel-source/kernel/Kconfig" ]; then
-            KDIR="/home/runner/work/kernel-source/kernel/out"
-          else
-            echo "ERROR: Cannot find kernel build output"
-            exit 1
-          fi
+          # Determine KDIR based on kernel root (root of repo)
+          KDIR="/home/runner/work/kernel-source/out"
           echo "KDIR: $KDIR"
           
           make KDIR=$KDIR ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" -j$(nproc)
