@@ -45,13 +45,27 @@ jobs:
           ls -la
           pwd
           
-          # Kernel is at root of repo (user confirmed)
           if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
             echo "KERNEL_ROOT=." >> $GITHUB_ENV
             echo "Kernel at root of repo"
           else
             echo "ERROR: Cannot find kernel source at root"
             find . -name "Makefile" -type f | head -10
+            exit 1
+          fi
+
+      - name: Clean kernel source (mrproper)
+        run: |
+          set -x
+          cd /home/runner/work/kernel-source
+          make mrproper
+          
+          # Verify clean
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            echo "KERNEL_ROOT=." >> $GITHUB_ENV
+            echo "Kernel at root of repo"
+          else
+            echo "ERROR: Cannot find kernel source at root"
             exit 1
           fi
 
@@ -95,23 +109,6 @@ jobs:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
 
-      - name: Verify kernel source structure
-        run: |
-          set -x
-          cd /home/runner/work/kernel-source
-          ls -la
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
-
       - name: Prepare OSS Kernel source
         run: |
           set -x
@@ -130,14 +127,14 @@ jobs:
           
           echo "Prepared kernel source at: $KERNEL_ROOT"
 
-      - name: Configure kernel with KernelSU options (use defconfig from kernel source)
+      - name: Configure kernel with KernelSU options
         run: |
           set -x
           cd /home/runner/work/kernel-source
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
-          # Use defconfig from kernel source (guaranteed to exist)
+          # Use specific defconfig for A55XNSXX
           DEFCONFIG="a55xnsxx_00_defconfig"
           echo "Using defconfig: $DEFCONFIG"
           
@@ -150,7 +147,7 @@ jobs:
           echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
           echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
           echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> .config
+          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
           echo "CONFIG_KPROBES=y" >> .config
           echo "CONFIG_KRETPROBES=y" >> .config
           echo "CONFIG_HAVE_KPROBES=y" >> .config
