@@ -19,33 +19,14 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Checkout KernelSU-Next-Samsung
-        uses: actions/checkout@v4
-        with:
-          repository: pascua28/KernelSU-Next-Samsung
-          path: KernelSU-Next-Samsung
-
-      - name: Verify KernelSU-Next-Samsung checkout
+      - name: Clone KernelSU-Next-Samsung
         run: |
           set -x
-          echo "=== Checking /home/runner/work ==="
-          ls -la /home/runner/work/
-          echo "=== Checking KernelSU-Next-Samsung ==="
-          if [ -d "/home/runner/work/KernelSU-Next-Samsung" ]; then
-            ls -la /home/runner/work/KernelSU-Next-Samsung/
-            if [ -f "/home/runner/work/KernelSU-Next-Samsung/kernel/Makefile" ]; then
-              echo "KernelSU-Next-Samsung kernel source found"
-            else
-              echo "ERROR: KernelSU-Next-Samsung kernel not found"
-              find /home/runner/work/KernelSU-Next-Samsung -name "Makefile" -type f 2>/dev/null | head -5
-              exit 1
-            fi
-          else
-            echo "ERROR: KernelSU-Next-Samsung directory NOT found!"
-            echo "Checking what was checked out..."
-            find /home/runner/work -maxdepth 2 -type d -name "*Kernel*" 2>/dev/null
-            exit 1
-          fi
+          cd /home/runner/work
+          echo "Cloning pascua28/KernelSU-Next-Samsung..."
+          git clone --depth=1 https://github.com/pascua28/KernelSU-Next-Samsung.git KernelSU-Next-Samsung
+          echo "Clone result: $?"
+          ls -la /home/runner/work/KernelSU-Next-Samsung/
 
       - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
         run: |
@@ -108,93 +89,11 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Checkout KernelSU-Next-Samsung
-        uses: actions/checkout@v4
-        with:
-          repository: pascua28/KernelSU-Next-Samsung
-          path: KernelSU-Next-Samsung
-
-      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
-        run: |
-          set -x
-          cd /home/runner/work
-          echo "Cloning unthenamed/a55x-kernel-oss..."
-          git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
-          echo "Clone result: $?"
-          ls -la /home/runner/work/kernel-source/
-          pwd
-
       - name: Verify kernel source structure
         run: |
           set -x
           cd /home/runner/work/kernel-source
           ls -la
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
-
-      - name: Install Android NDK r29
-        run: |
-          cd /home/runner/work
-          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip
-          unzip -oq android-ndk-r29-linux.zip
-          echo "ANDROID_NDK_HOME=/home/runner/work/android-ndk-r29" >> $GITHUB_ENV
-          echo "/home/runner/work/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
-
-      - name: Install Rust & Cargo
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Checkout KernelSU-Next-Samsung
-        uses: actions/checkout@v4
-        with:
-          repository: pascua28/KernelSU-Next-Samsung
-          path: KernelSU-Next-Samsung
-
-      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
-        run: |
-          set -x
-          cd /home/runner/work
-          echo "Cloning unthenamed/a55x-kernel-oss..."
-          git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
-          echo "Clone result: $?"
-          ls -la /home/runner/work/kernel-source/
-          pwd
-
-      - name: Verify kernel source structure
-        run: |
-          set -x
-          ls -la /home/runner/work/kernel-source/
           pwd
           
           # Kernel is at root of repo (user confirmed)
