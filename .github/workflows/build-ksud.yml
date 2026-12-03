@@ -112,46 +112,6 @@ jobs:
             exit 1
           fi
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
-
-      - name: Install Android NDK r29
-        run: |
-          cd /home/runner/work
-          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip
-          unzip -oq android-ndk-r29-linux.zip
-          echo "ANDROID_NDK_HOME=/home/runner/work/android-ndk-r29" >> $GITHUB_ENV
-          echo "/home/runner/work/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
-
-      - name: Install Rust & Cargo
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android
-
-      - name: Cache cargo
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/bin
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Checkout KernelSU-Next-Samsung
-        uses: actions/checkout@v4
-        with:
-          repository: pascua28/KernelSU-Next-Samsung
-          path: KernelSU-Next-Samsung
-
       - name: Prepare OSS Kernel source
         run: |
           set -x
@@ -170,35 +130,33 @@ jobs:
           
           echo "Prepared kernel source at: $KERNEL_ROOT"
 
-      - name: Configure kernel with KernelSU options
+      - name: Configure kernel with KernelSU options (using device config from reference/a556e_defconfig)
         run: |
           set -x
           cd /home/runner/work/kernel-source
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
-          # Use specific defconfig for A55XNSXX
-          DEFCONFIG="a55xnsxx_00_defconfig"
-          echo "Using defconfig: $DEFCONFIG"
+          # Use device config from reference/a556e_defconfig (copied from device)
+          echo "Using device config from reference/a556e_defconfig"
+          cp /home/runner/work/samtimer-a55x/reference/a556e_defconfig .config
           
-          # Generate base config from device defconfig
-          # FIXED: Use O=out (not ../out) since we're already in kernel root
-          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           
           # Add KernelSU options
-          echo "CONFIG_KSU=m" >> out/.config
-          echo "CONFIG_KSU_DEBUG=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
-          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
-          echo "CONFIG_KPROBES=y" >> out/.config
-          echo "CONFIG_KRETPROBES=y" >> out/.config
-          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
-          echo "CONFIG_HAVE_KRETPROBES=y" >> out/.config
-          echo "CONFIG_MODULES=y" >> out/.config
-          echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
-          echo "CONFIG_EXT4_FS=y" >> out/.config
+          echo "CONFIG_KSU=m" >> .config
+          echo "CONFIG_KSU_DEBUG=y" >> .config
+          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> .config
+          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> .config
+          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> .config
+          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> .config
+          echo "CONFIG_KPROBES=y" >> .config
+          echo "CONFIG_KRETPROBES=y" >> .config
+          echo "CONFIG_HAVE_KPROBES=y" >> .config
+          echo "CONFIG_HAVE_KRETPROBES=y" >> .config
+          echo "CONFIG_MODULES=y" >> .config
+          echo "CONFIG_MODULE_UNLOAD=y" >> .config
+          echo "CONFIG_EXT4_FS=y" >> .config
           
           # Finalize config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
