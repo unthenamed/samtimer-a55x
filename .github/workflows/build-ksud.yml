@@ -19,10 +19,14 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Checkout samtimer-a55x (for reference config)
-        uses: actions/checkout@v4
-        with:
-          path: samtimer-a55x
+      - name: Clone samtimer-a55x (for reference config)
+        run: |
+          set -x
+          cd /home/runner/work
+          echo "Cloning samtimer-a55x..."
+          git clone --depth=1 https://github.com/unthenamed/samtimer-a55x.git samtimer-a55x
+          echo "Clone result: $?"
+          ls -la /home/runner/work/samtimer-a55x/reference/
 
       - name: Clone KernelSU-Next-Samsung
         run: |
@@ -94,29 +98,6 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
-      - name: Checkout KernelSU-Next-Samsung
-        uses: actions/checkout@v4
-        with:
-          repository: pascua28/KernelSU-Next-Samsung
-          path: KernelSU-Next-Samsung
-
-      - name: Verify kernel source structure
-        run: |
-          set -x
-          cd /home/runner/work/kernel-source
-          ls -la
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
-
       - name: Prepare OSS Kernel source
         run: |
           set -x
@@ -135,15 +116,15 @@ jobs:
           
           echo "Prepared kernel source at: $KERNEL_ROOT"
 
-      - name: Configure kernel with KernelSU options (using device config from reference/a556e_defconfig)
+      - name: Configure kernel with KernelSU options (using device config from local file)
         run: |
           set -x
           cd /home/runner/work/kernel-source
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
-          # Use device config from reference/a556e_defconfig (copied from device)
-          echo "Using device config from reference/a556e_defconfig"
+          # Use device config from local file
+          echo "Using device config from local file"
           cp /home/runner/work/samtimer-a55x/reference/a556e_defconfig .config
           
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
