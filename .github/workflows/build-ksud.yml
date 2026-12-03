@@ -89,6 +89,12 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
+      - name: Checkout KernelSU-Next-Samsung
+        uses: actions/checkout@v4
+        with:
+          repository: pascua28/KernelSU-Next-Samsung
+          path: KernelSU-Next-Samsung
+
       - name: Verify kernel source structure
         run: |
           set -x
@@ -105,6 +111,46 @@ jobs:
             find . -name "Makefile" -type f | head -10
             exit 1
           fi
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
+
+      - name: Install Android NDK r29
+        run: |
+          cd /home/runner/work
+          wget -q https://dl.google.com/android/repository/android-ndk-r29-linux.zip
+          unzip -oq android-ndk-r29-linux.zip
+          echo "ANDROID_NDK_HOME=/home/runner/work/android-ndk-r29" >> $GITHUB_ENV
+          echo "/home/runner/work/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin" >> $GITHUB_PATH
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang llvm lld libssl-dev libelf-dev bc bison flex dwarves python3 python3-pip cpio xz-utils libncurses-dev libssl-dev libelf-dev git curl wget unzip
+
+      - name: Install Rust & Cargo
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Checkout KernelSU-Next-Samsung
+        uses: actions/checkout@v4
+        with:
+          repository: pascua28/KernelSU-Next-Samsung
+          path: KernelSU-Next-Samsung
 
       - name: Prepare OSS Kernel source
         run: |
@@ -136,25 +182,26 @@ jobs:
           echo "Using defconfig: $DEFCONFIG"
           
           # Generate base config from device defconfig
-          make O=../out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
+          # FIXED: Use O=out (not ../out) since we're already in kernel root
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
           
           # Add KernelSU options
-          echo "CONFIG_KSU=m" >> ../out/.config
-          echo "CONFIG_KSU_DEBUG=y" >> ../out/.config
-          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> ../out/.config
-          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> ../out/.config
-          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> ../out/.config
-          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> ../out/.config
-          echo "CONFIG_KPROBES=y" >> ../out/.config
-          echo "CONFIG_KRETPROBES=y" >> ../out/.config
-          echo "CONFIG_HAVE_KPROBES=y" >> ../out/.config
-          echo "CONFIG_HAVE_KRETPROBES=y" >> ../out/.config
-          echo "CONFIG_MODULES=y" >> ../out/.config
-          echo "CONFIG_MODULE_UNLOAD=y" >> ../out/.config
-          echo "CONFIG_EXT4_FS=y" >> ../out/.config
+          echo "CONFIG_KSU=m" >> out/.config
+          echo "CONFIG_KSU_DEBUG=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
+          echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
+          echo "CONFIG_KPROBES=y" >> out/.config
+          echo "CONFIG_KRETPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KRETPROBES=y" >> out/.config
+          echo "CONFIG_MODULES=y" >> out/.config
+          echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
+          echo "CONFIG_EXT4_FS=y" >> out/.config
           
           # Finalize config
-          make O=../out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
+          make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build KernelSU module
         run: |
