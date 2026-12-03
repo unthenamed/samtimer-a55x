@@ -19,32 +19,18 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - name: Clone samtimer-a55x (for reference config)
-        run: |
-          set -x
-          cd /home/runner/work
-          echo "Cloning samtimer-a55x..."
-          rm -rf samtimer-a55x
-          git clone --depth=1 https://github.com/unthenamed/samtimer-a55x.git samtimer-a55x
-          echo "Clone result: $?"
-          ls -la /home/runner/work/samtimer-a55x/reference/
-
       - name: Clone KernelSU-Next-Samsung
         run: |
           set -x
           cd /home/runner/work
-          echo "Cloning pascua28/KernelSU-Next-Samsung..."
           git clone --depth=1 https://github.com/pascua28/KernelSU-Next-Samsung.git KernelSU-Next-Samsung
-          echo "Clone result: $?"
           ls -la /home/runner/work/KernelSU-Next-Samsung/
 
       - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
         run: |
           set -x
           cd /home/runner/work
-          echo "Cloning unthenamed/a55x-kernel-oss..."
           git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
-          echo "Clone result: $?"
           ls -la /home/runner/work/kernel-source/
           pwd
 
@@ -55,7 +41,6 @@ jobs:
           ls -la
           pwd
           
-          # Kernel is at root of repo (user confirmed)
           if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
             echo "KERNEL_ROOT=." >> $GITHUB_ENV
             echo "Kernel at root of repo"
@@ -99,6 +84,28 @@ jobs:
             target
           key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
 
+      - name: Checkout KernelSU-Next-Samsung
+        uses: actions/checkout@v4
+        with:
+          repository: pascua28/KernelSU-Next-Samsung
+          path: KernelSU-Next-Samsung
+
+      - name: Verify kernel source structure
+        run: |
+          set -x
+          cd /home/runner/work/kernel-source
+          ls -la
+          pwd
+          
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            echo "KERNEL_ROOT=." >> $GITHUB_ENV
+            echo "Kernel at root of repo"
+          else
+            echo "ERROR: Cannot find kernel source at root"
+            find . -name "Makefile" -type f | head -10
+            exit 1
+          fi
+
       - name: Prepare OSS Kernel source
         run: |
           set -x
@@ -106,13 +113,10 @@ jobs:
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
-          # Copy KernelSU source to drivers/kernelsu
           cp -r /home/runner/work/KernelSU-Next-Samsung/kernel /home/runner/work/kernel-source/${KERNEL_ROOT}/drivers/kernelsu
           
-          # Add KernelSU to root Makefile
           grep -q "kernelsu" Makefile || echo "obj-\$(CONFIG_KSU) += kernelsu/" >> Makefile
           
-          # Add KernelSU to root Kconfig
           grep -q "drivers/kernelsu/Kconfig" Kconfig || sed -i '/endmenu/i source "drivers/kernelsu/Kconfig"' Kconfig
           
           echo "Prepared kernel source at: $KERNEL_ROOT"
@@ -124,13 +128,11 @@ jobs:
           KERNEL_ROOT="${{ env.KERNEL_ROOT }}"
           cd ${KERNEL_ROOT}
           
-          # Use device config from local file
           echo "Using device config from local file"
           cp /home/runner/work/samtimer-a55x/reference/a556e_defconfig .config
           
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           
-          # Add KernelSU options
           echo "CONFIG_KSU=m" >> .config
           echo "CONFIG_KSU_DEBUG=y" >> .config
           echo "CONFIG_KSU_SAMSUNG_KDP=y" >> .config
@@ -145,14 +147,12 @@ jobs:
           echo "CONFIG_MODULE_UNLOAD=y" >> .config
           echo "CONFIG_EXT4_FS=y" >> .config
           
-          # Finalize config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build KernelSU module
         run: |
           cd /home/runner/work/KernelSU-Next-Samsung/kernel
           
-          # Determine KDIR based on kernel root (root of repo)
           KDIR="/home/runner/work/kernel-source/out"
           echo "KDIR: $KDIR"
           
