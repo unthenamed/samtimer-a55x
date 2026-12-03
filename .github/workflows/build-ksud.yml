@@ -24,6 +24,7 @@ jobs:
           set -x
           cd /home/runner/work
           echo "Cloning samtimer-a55x..."
+          rm -rf samtimer-a55x
           git clone --depth=1 https://github.com/unthenamed/samtimer-a55x.git samtimer-a55x
           echo "Clone result: $?"
           ls -la /home/runner/work/samtimer-a55x/reference/
