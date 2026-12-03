@@ -28,11 +28,12 @@ jobs:
           echo "Clone result: $?"
           ls -la /home/runner/work/KernelSU-Next-Samsung/
 
-      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
+      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss) fresh each run
         run: |
           set -x
           cd /home/runner/work
           echo "Cloning unthenamed/a55x-kernel-oss..."
+          rm -rf kernel-source
           git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
           echo "Clone result: $?"
           ls -la /home/runner/work/kernel-source/
@@ -51,21 +52,6 @@ jobs:
           else
             echo "ERROR: Cannot find kernel source at root"
             find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
-
-      - name: Clean kernel source (mrproper)
-        run: |
-          set -x
-          cd /home/runner/work/kernel-source
-          make mrproper
-          
-          # Verify clean
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
             exit 1
           fi
 
@@ -109,6 +95,22 @@ jobs:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
 
+      - name: Verify kernel source structure
+        run: |
+          set -x
+          cd /home/runner/work/kernel-source
+          ls -la
+          pwd
+          
+          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
+            echo "KERNEL_ROOT=." >> $GITHUB_ENV
+            echo "Kernel at root of repo"
+          else
+            echo "ERROR: Cannot find kernel source at root"
+            find . -name "Makefile" -type f | head -10
+            exit 1
+          fi
+
       - name: Prepare OSS Kernel source
         run: |
           set -x
@@ -148,13 +150,13 @@ jobs:
           echo "CONFIG_KSU_SAMSUNG_RKP=y" >> out/.config
           echo "CONFIG_KSU_SAMSUNG_DEFEX=y" >> out/.config
           echo "CONFIG_KSU_SAMSUNG_NO_PATCH_TEXT=y" >> out/.config
-          echo "CONFIG_KPROBES=y" >> .config
-          echo "CONFIG_KRETPROBES=y" >> .config
-          echo "CONFIG_HAVE_KPROBES=y" >> .config
-          echo "CONFIG_HAVE_KRETPROBES=y" >> .config
-          echo "CONFIG_MODULES=y" >> .config
-          echo "CONFIG_MODULE_UNLOAD=y" >> .config
-          echo "CONFIG_EXT4_FS=y" >> .config
+          echo "CONFIG_KPROBES=y" >> out/.config
+          echo "CONFIG_KRETPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KPROBES=y" >> out/.config
+          echo "CONFIG_HAVE_KRETPROBES=y" >> out/.config
+          echo "CONFIG_MODULES=y" >> out/.config
+          echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
+          echo "CONFIG_EXT4_FS=y" >> out/.config
           
           # Finalize config
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
