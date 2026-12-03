@@ -38,7 +38,8 @@ jobs:
       - name: Verify kernel source structure
         run: |
           set -x
-          ls -la /home/runner/work/kernel-source/
+          cd /home/runner/work/kernel-source
+          ls -la
           pwd
           
           # Kernel is at root of repo (user confirmed)
@@ -91,20 +92,11 @@ jobs:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
 
-      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
-        run: |
-          set -x
-          cd /home/runner/work
-          echo "Cloning unthenamed/a55x-kernel-oss..."
-          git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
-          echo "Clone result: $?"
-          ls -la /home/runner/work/kernel-source/
-          pwd
-
       - name: Verify kernel source structure
         run: |
           set -x
-          ls -la /home/runner/work/kernel-source/
+          cd /home/runner/work/kernel-source
+          ls -la
           pwd
           
           # Kernel is at root of repo (user confirmed)
@@ -156,32 +148,6 @@ jobs:
         with:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
-
-      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
-        run: |
-          set -x
-          cd /home/runner/work
-          echo "Cloning unthenamed/a55x-kernel-oss..."
-          git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
-          echo "Clone result: $?"
-          ls -la /home/runner/work/kernel-source/
-          pwd
-
-      - name: Verify kernel source structure
-        run: |
-          set -x
-          ls -la /home/runner/work/kernel-source/
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
 
       - name: Prepare OSS Kernel source
         run: |
