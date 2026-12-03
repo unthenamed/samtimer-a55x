@@ -92,20 +92,14 @@ jobs:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
 
-      - name: Verify kernel source structure
+      - name: Verify KernelSU-Next-Samsung exists
         run: |
           set -x
-          cd /home/runner/work/kernel-source
-          ls -la
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
+          ls -la /home/runner/work/KernelSU-Next-Samsung/
+          if [ -f "/home/runner/work/KernelSU-Next-Samsung/kernel/Makefile" ]; then
+            echo "KernelSU-Next-Samsung kernel source found"
           else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
+            echo "ERROR: KernelSU-Next-Samsung kernel not found"
             exit 1
           fi
 
