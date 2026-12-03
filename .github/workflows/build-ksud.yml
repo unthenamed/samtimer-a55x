@@ -139,10 +139,8 @@ jobs:
           DEFCONFIG="a55xnsxx_00_defconfig"
           echo "Using defconfig: $DEFCONFIG"
           
-          # Generate base config from device defconfig
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-march=armv8.2-a" $DEFCONFIG
           
-          # Add KernelSU options to out/.config (correct location for O=out builds)
           echo "CONFIG_KSU=m" >> out/.config
           echo "CONFIG_KSU_DEBUG=y" >> out/.config
           echo "CONFIG_KSU_SAMSUNG_KDP=y" >> out/.config
@@ -157,7 +155,6 @@ jobs:
           echo "CONFIG_MODULE_UNLOAD=y" >> out/.config
           echo "CONFIG_EXT4_FS=y" >> out/.config
           
-          # Finalize config - use O=out to modify the correct config file
           make O=out ARCH=arm64 CC=clang LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
 
       - name: Build KernelSU module
@@ -188,7 +185,7 @@ jobs:
           ls -la /home/runner/artifacts/
 
       - name: Upload artifacts
-        uses: actions/upload_artifact@v4
+        uses: actions/upload-artifact@v4
         with:
           name: ksud-android14-6.1
           path: /home/runner/artifacts/*
