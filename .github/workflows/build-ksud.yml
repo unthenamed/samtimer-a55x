@@ -48,22 +48,6 @@ jobs:
             exit 1
           fi
 
-      - name: Verify kernel source structure
-        run: |
-          set -x
-          ls -la /home/runner/work/kernel-source/
-          pwd
-          
-          # Kernel is at root of repo (user confirmed)
-          if [ -f "Makefile" ] && [ -f "Kconfig" ]; then
-            echo "KERNEL_ROOT=." >> $GITHUB_ENV
-            echo "Kernel at root of repo"
-          else
-            echo "ERROR: Cannot find kernel source at root"
-            find . -name "Makefile" -type f | head -10
-            exit 1
-          fi
-
       - name: Install dependencies
         run: |
           sudo apt-get update
