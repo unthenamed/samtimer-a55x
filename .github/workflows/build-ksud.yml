@@ -25,28 +25,15 @@ jobs:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
 
-      - name: Checkout OSS Kernel (unthenamed/a55x-kernel-oss)
-        uses: actions/checkout@v4
-        with:
-          repository: unthenamed/a55x-kernel-oss
-          path: kernel-source
-          # ref: main  # optional: specific branch/tag
-
-      - name: Debug checkout result
+      - name: Clone OSS Kernel (unthenamed/a55x-kernel-oss)
         run: |
           set -x
-          echo "=== Checking /home/runner/work ==="
-          ls -la /home/runner/work/
-          echo "=== Checking kernel-source ==="
-          if [ -d "/home/runner/work/kernel-source" ]; then
-            ls -la /home/runner/work/kernel-source/
-            echo "kernel-source exists"
-          else
-            echo "ERROR: kernel-source directory NOT found!"
-            echo "Checking if repo was checked out elsewhere..."
-            find /home/runner/work -maxdepth 2 -type d -name "*kernel*" 2>/dev/null
-            exit 1
-          fi
+          cd /home/runner/work
+          echo "Cloning unthenamed/a55x-kernel-oss..."
+          git clone --depth=1 https://github.com/unthenamed/a55x-kernel-oss.git kernel-source
+          echo "Clone result: $?"
+          ls -la /home/runner/work/kernel-source/
+          pwd
 
       - name: Verify kernel source structure
         run: |
@@ -103,12 +90,6 @@ jobs:
         with:
           repository: pascua28/KernelSU-Next-Samsung
           path: KernelSU-Next-Samsung
-
-      - name: Checkout OSS Kernel (unthenamed/a55x-kernel-oss)
-        uses: actions/checkout@v4
-        with:
-          repository: unthenamed/a55x-kernel-oss
-          path: kernel-source
 
       - name: Verify kernel source structure
         run: |
